@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package calor.cluster;
+
+// Define RPC service for inter-node communication
+service ClusterService {
+  // Example RPC for node registration or heartbeat
+  rpc RegisterNode (RegisterNodeRequest) returns (RegisterNodeResponse);
+  // Example RPC for data replication
+  rpc ReplicateData (ReplicateDataRequest) returns (ReplicateDataResponse);
+  // Example RPC for querying node status
+  rpc GetNodeStatus (GetNodeStatusRequest) returns (GetNodeStatusResponse);
+}
+
+// Messages for RegisterNode RPC
+message RegisterNodeRequest {
+  string node_id = 1;
+  string address = 2;
+  int32  port = 3;
+}
+
+message RegisterNodeResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+// Messages for ReplicateData RPC
+message DataPoint {
+  string metric_name = 1;
+  uint64 timestamp = 2;
+  double value = 3;
+  bytes  payload = 4; // Raw compressed data or other payload
+}
+
+message ReplicateDataRequest {
+  string target_node_id = 1; // Node to replicate data to
+  repeated DataPoint data_points = 2;
+  // Potentially include metadata about the block or shard
+  string block_id = 3;
+}
+
+message ReplicateDataResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+// Messages for GetNodeStatus RPC
+message GetNodeStatusRequest {
+  string node_id = 1;
+}
+
+message GetNodeStatusResponse {
+  bool online = 1;
+  string status_message = 2;
+  int32 active_shards = 3;
+  repeated string managed_metrics = 4;
+}

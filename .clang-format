@@ -1,0 +1,8 @@
+# Use C++ language settings
+Language: Cpp
+
+# Inherit rules from the Google C++ Style Guide
+BasedOnStyle: Google
+
+# Override specific rules
+ColumnLimit: 120

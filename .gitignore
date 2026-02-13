@@ -1,0 +1,9 @@
+build/
+calor_debug.log
+data/
+src/.TSMap.cpp.swp
+include/calor/.TSMap.hpp.swp
+README.md
+LICENSE
+*.txt*
+*.log

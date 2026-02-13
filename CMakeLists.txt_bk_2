@@ -1,0 +1,106 @@
+cmake_minimum_required(VERSION 3.14)
+
+# FIX: Added policy versioning and duplicate project() call cleanup
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+set(CMAKE_POLICY_DEFAULT_CMP0072 NEW)
+set(CMAKE_POLICY_DEFAULT_CMP0048 NEW) 
+set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
+
+project(Calor VERSION 1.0.0 LANGUAGES CXX)
+
+# --- 1. Performance & Standards ---
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+# macOS specific optimization for Apple Silicon/Intel
+if(APPLE)
+    add_compile_options(-march=native -O3)
+endif()
+
+# --- 2. Automatic File Traversal ---
+# CONFIGURE_DEPENDS ensures CMake re-scans for new files automatically
+file(GLOB_RECURSE CALOR_LIB_SOURCES CONFIGURE_DEPENDS "src/*.cpp")
+file(GLOB_RECURSE CALOR_LIB_HEADERS CONFIGURE_DEPENDS "include/*.hpp")
+
+# Exclude main.cpp from the library build
+list(FILTER CALOR_LIB_SOURCES EXCLUDE REGEX "src/main.cpp$")
+
+# --- 3. Dependency Management (FetchContent) ---
+include(FetchContent)
+
+# Zstd
+FetchContent_Declare(
+    zstd
+    GIT_REPOSITORY https://github.com/facebook/zstd.git
+    GIT_TAG         v1.5.5
+    SOURCE_SUBDIR   build/cmake
+)
+set(ZSTD_BUILD_PROGRAMS OFF CACHE BOOL "" FORCE)
+set(ZSTD_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+
+# spdlog
+FetchContent_Declare(
+    spdlog
+    GIT_REPOSITORY https://github.com/gabime/spdlog.git
+    GIT_TAG         v1.x
+)
+
+# yaml-cpp
+FetchContent_Declare(
+    yaml-cpp
+    GIT_REPOSITORY https://github.com/jbeder/yaml-cpp.git
+    GIT_TAG         yaml-cpp-0.7.0 
+)
+
+FetchContent_MakeAvailable(zstd spdlog yaml-cpp)
+
+# --- 4. Calor Library (calor_lib) ---
+add_library(calor_lib STATIC ${CALOR_LIB_SOURCES} ${CALOR_LIB_HEADERS})
+
+target_include_directories(calor_lib PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+)
+
+target_include_directories(calor_lib SYSTEM PRIVATE
+    ${zstd_SOURCE_DIR}/lib
+    ${yaml-cpp_SOURCE_DIR}/include
+)
+
+target_link_libraries(calor_lib PUBLIC
+    libzstd_static
+    spdlog::spdlog
+    yaml-cpp::yaml-cpp
+)
+
+# --- 5. Format-on-Build Trigger ---
+# This finds clang-format (bundled with Xcode/CLI Tools on Mac)
+find_program(CLANG_FORMAT_EXE NAMES clang-format)
+
+if(CLANG_FORMAT_EXE)
+    # Create a target to format ALL source and header files
+    add_custom_target(auto_format
+        COMMAND ${CLANG_FORMAT_EXE} -i ${CALOR_LIB_SOURCES} ${CALOR_LIB_HEADERS} "src/main.cpp"
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+        COMMENT "Auto-formatting Calor source code..."
+    )
+    # This line is the 'hook' - it makes formatting happen BEFORE the library builds
+    add_dependencies(calor_lib auto_format)
+else()
+    message(WARNING "clang-format not found. Auto-formatting will be skipped.")
+endif()
+
+# --- 6. Executables ---
+add_executable(calor_server src/main.cpp)
+target_link_libraries(calor_server PRIVATE calor_lib)
+target_include_directories(calor_server PRIVATE 
+    ${CMAKE_CURRENT_SOURCE_DIR}/include/external
+)
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/benchmark.cpp")
+    add_executable(benchmark tests/benchmark.cpp)
+    target_link_libraries(benchmark PRIVATE calor_lib)
+endif()

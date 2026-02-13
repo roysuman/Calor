@@ -1,0 +1,17 @@
+node_id: "node1"
+node_address: "localhost:8080"
+wal_file_path: "calor_wal.log"
+data_path: "data"
+cluster_nodes:
+  - id: "node1"
+    address: "localhost:8080"
+storage:
+  shard_count: 8
+  encoding_type: "CHIMP_ADVANCED"
+  block_size_threshold: 1000
+reaper:
+  ttl_seconds: 3600
+  interval_ms: 5000
+wal:
+  fsync_time_threshold_seconds: 60
+  fsync_size_threshold_mb: 64
